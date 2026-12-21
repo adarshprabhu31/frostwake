@@ -1,0 +1,139 @@
+<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Frostwake · Survey Flight</title>
+<style>
+*{box-sizing:border-box}body{background:#030817;color:white;margin:0;font:16px system-ui}canvas{position:fixed;width:100%;height:100%;touch-action:none}header,footer,main,#tip{position:fixed;left:4%;right:4%}header,footer{display:flex;justify-content:space-between;align-items:center}header{top:4%;font:bold 13px monospace;text-shadow:0 1px 4px black}footer{bottom:4%}button{font:bold 14px system-ui;background:#071326dc;color:white;border:1px solid #94edf785;padding:13px 18px;border-radius:8px;touch-action:none;user-select:none;cursor:pointer}button:active,#launch{background:#85fff1;color:#03253a}main{top:50%;transform:translateY(-50%);width:min(92%,520px);text-shadow:0 2px 12px black}h1{font:italic 950 clamp(42px,7vw,96px)/1 Arial;letter-spacing:-.07em;margin:14px 0}small{color:#90fff0;font:bold 13px monospace;letter-spacing:2px}p{line-height:1.55;max-width:365px}#tip{top:16%;text-align:center;font:bold 14px monospace;text-shadow:0 2px 5px black}article{position:absolute;background:#081326;min-height:100%;width:100%;padding:5vh max(6vw,calc(50% - 340px));line-height:1.65}article p{max-width:none}aside{margin:160px auto 0;text-align:center;font:11px monospace}footer button{min-width:13%;padding:15px 9px}[hidden]{display:none}
+@media(max-height:500px){main{top:56%}h1{font-size:42px;margin:6px 0}p{margin:7px 0}button{padding:9px}#tip{top:22%}}
+</style>
+<canvas></canvas><header><span id=hud>✦ &nbsp; POLAR SURVEY &nbsp; / &nbsp; 01</span><button id=pause hidden>Ⅱ</button></header><div id=tip></div>
+<main><small id=kicker>KEPLER SECTOR &nbsp; / &nbsp; AURORA IX</small><h1 id=title>FROSTWAKE</h1><p id=desc>Drop from orbit into the ice canyons. Fly through seven gold gates before the survey clock runs out.</p><p>← → steer · ↑ climb · ↓ dive · Space boosts<br>Auto descent guides you to the first gate.</p><button id=launch>Launch flight ↗</button> <button id=guide>Flight guide</button></main>
+<footer hidden><button data-key=ArrowLeft>◀</button><button data-key=ArrowRight>▶</button><button data-key=ArrowDown>↓</button><button data-key=ArrowUp>↑</button><button data-key=Space>Boost</button></footer>
+<article hidden><button id=closeGuide>← Back</button><h2>Polar survey flight manual</h2>
+<p>You're mapping a meltwater channel on Aurora IX. Gold rings mark the sample points. Each scan counts when the centre of your craft crosses the inside of a ring. You need seven scans in 90 seconds. A missed gate costs time, but the route keeps generating new ones.</p>
+<h3>Orbital approach</h3><p>The autopilot handles re-entry. Hold boost to shorten the approach. Your survey clock starts when the ship levels out. The first ring is straight ahead, so release the controls to collect your first scan.</p>
+<h3>Flying the channel</h3><p>Follow the horizontal and vertical distances at the top of the screen. The channel winds, so look ahead to the next bend. Steer early and release just before the marker reaches zero. The flight computer straightens the ship automatically. Avoid boosting through tight turns. A terrain guard lifts the hull above the ridges, so dive back down when you return to the water.</p>
+<h3>Scoring</h3><p>Every scan earns 100 points. Finish all seven to add ten points per whole second remaining. Press Escape or tap pause to take a break. On touchscreens use separate fingers to steer and climb together.</p>
+<h3>Privacy</h3><p>This game stores only your best score in this browser. Clear site data to reset it. The game uses no analytics or advertising while the ad module is disabled. The hosting provider may process connection data to deliver the site.</p><aside hidden>Advertisement<br><ins class=adsbygoogle style="display:inline-block;width:320px;height:50px"></ins></aside></article>
+<script>
+const $=s=>document.querySelector(s),c=$('canvas'),a=c.getContext('2d'),keys=new Set(),sin=Math.sin,cos=Math.cos,clamp=(n,l,h)=>Math.min(h,Math.max(l,n))
+let W,H,F,sky,mode='menu',best=0,x,y,z,v,u,entry,gate,hits,time,bank=0,last=0,notice='',until=0
+try{best=+localStorage.frostBest||0}catch{}
+function disk(ctx,x,y,r,color){ctx.fillStyle=color;ctx.beginPath();ctx.arc(x,y,r,0,7);ctx.fill()}
+function resize(){
+ W=innerWidth;H=innerHeight;F=Math.min(H*.92,W*1.06)
+ let r=Math.min(devicePixelRatio,1.5);c.width=W*r;c.height=H*r;a.setTransform(r,0,0,r,0,0)
+ sky=document.createElement('canvas');sky.width=W;sky.height=H;let b=sky.getContext('2d')
+ b.fillStyle='#020516';b.fillRect(0,0,W,H)
+ for(let j=0;j<1800;j++)disk(b,Math.random()*W,Math.random()*H,Math.random()**5*1.4+.25,'#dbfbffb0')
+ b.globalCompositeOperation='lighter'
+ for(let j=0;j<220;j++){b.beginPath();for(let k=0;k<W+8;k+=6)b.lineTo(k,H*(.26+.13*sin(k/W*6+j*.008)+.07*cos(k/W*13+j*.013)+.09*sin(j*.03)))
+ b.lineWidth=2+j%18;b.strokeStyle=j<100?'#0630580a':'#24064509';b.stroke()}
+}
+onresize=resize;resize()
+const planet=document.createElement('canvas');planet.width=planet.height=900
+let b=planet.getContext('2d'),im=b.createImageData(900,900)
+for(let j=0;j<900;j++)for(let k=0;k<900;k++){
+ let X=k/450-1,Y=j/450-1,Z=Math.sqrt(1-X*X-Y*Y);if(!Z)continue
+ let m=0,n=X+Z*.4,o=Y-Z*.3
+ for(let l=1;l<130;l*=2){m+=sin(n*8*l+cos(o*9*l))*cos(o*7*l+sin(n*5*l))/Math.sqrt(l)}
+ let light=.18+.82*Math.max(0,.68*Z-.48*X-.55*Y),rim=(1-Z)**4,ice=clamp((m+.36)*12,0,1),p=(j*900+k)*4
+ im.data[p]=(10+ice*(198+m*16))*light+rim*72;im.data[p+1]=(110+ice*125)*light+rim*190;im.data[p+2]=(155+ice*96)*light+rim*240;im.data[p+3]=255
+}
+b.putImageData(im,0,0)
+function channel(s){return 78*sin((s-210)/95)+30*sin((s-210)/47)}
+function ground(q,s){let d=Math.abs(q-channel(s))+4*sin(q*.32+s*.09)
+ return d<35?0:Math.min(1,(d-35)/7)*(15+5*sin(q*.043+s*.071)+3*cos(s*.18)+2*sin(q*.31)+Math.min(25,(d-35)*.14))}
+function goal(g){return [channel(g),32+14*sin((g-210)*.017)]}
+function panel(m,t,p,btn){
+ mode=m;keys.clear();$('main').hidden=m==='fly';$('footer').hidden=$('#pause').hidden=m!=='fly'
+ if(m!=='fly'){$('#tip').textContent='';$('#hud').textContent='✦ FROSTWAKE  /  BEST '+best;$('#title').textContent=t;$('#desc').textContent=p;$('#launch').textContent=btn}
+}
+function launch(){if(mode!=='pause'){x=z=v=u=entry=hits=bank=0;y=32;gate=210;time=90;until=0}panel('fly')}
+function pause(){if(mode==='fly')panel('pause','Paused','Your survey clock is stopped.','Resume');else if(mode==='pause')launch()}
+$('#pause').onclick=pause;$('#launch').onclick=launch
+$('#guide').onclick=()=>{$('article').hidden=false;scrollTo(0,0)}
+$('#closeGuide').onclick=()=>$('article').hidden=true
+onblur=()=>{if(mode==='fly')pause()}
+onkeydown=e=>{if(!$('article').hidden)return
+ if(e.code==='Escape'&&!e.repeat)pause()
+ if(mode==='fly'){e.preventDefault();keys.add(e.code)}}
+onkeyup=e=>keys.delete(e.code)
+for(let el of document.querySelectorAll('[data-key]')){el.onpointerdown=e=>{el.setPointerCapture(e.pointerId);keys.add(el.dataset.key)};el.onlostpointercapture=()=>keys.delete(el.dataset.key)}
+oncontextmenu=e=>e.preventDefault()
+const key=s=>+keys.has(s)
+function step(dt){
+ if(entry<1){entry=Math.min(1,entry+dt*(1+key('Space'))/15);return}
+ let side=key('ArrowRight')-key('ArrowLeft'),lift=key('ArrowUp')-key('ArrowDown')
+ v+=(side*48-v)*dt*7;u+=(lift*25-u)*dt*7;bank+=(side-bank)*dt*6
+ x=clamp(x+v*dt,-160,160);z+=dt*(35+key('Space')*23);y=clamp(y+u*dt,ground(x,z)+5,82);time-=dt
+ if(z>=gate){let [gx,gy]=goal(gate),ok=Math.hypot(x-gx,y-gy)<=15
+ if(ok)hits++;notice=ok?'SCAN +100':'MISSED · NEXT GATE AHEAD';until=time-1.3;gate+=240}
+ if(hits===7||time<=0){let points=hits*100+Math.floor(Math.max(0,time))*10
+ best=Math.max(best,points);try{localStorage.frostBest=best}catch{}
+ panel('result',hits===7?'Mapped':'Time up',hits+' / 7 scans · '+points+' points. Try boosting on straight runs to save time.','Fly again')}
+}
+function poly(points,color){a.beginPath();for(let p of points)a.lineTo(...p);a.closePath();a.fillStyle=color;a.fill()}
+function ship(X,Y,S,t){
+ a.save();a.translate(X,Y);a.scale(S,S);a.rotate(bank*.32)
+ for(let d of [-1,1]){
+ a.save();a.scale(d,1)
+ poly([[0,-38],[24,-19],[100,9],[99,16],[31,14],[13,24],[0,20]],'#182337')
+ poly([[0,-38],[23,-16],[100,9],[36,5],[12,15],[0,17]],'#d4e9ef')
+ poly([[14,-21],[97,9],[43,3]],'#798eaa')
+ poly([[21,4],[36,-37],[40,6]],'#455870')
+ poly([[30,0],[36,-32],[35,0]],'#ff7548')
+ disk(a,97,10,2,'#ff6339');disk(a,30,12,15,'#142133')
+ let L=(key('Space')?83:33)+5*sin(t*.028),g=a.createLinearGradient(0,10,0,L+15)
+ g.addColorStop(0,'#ccffff');g.addColorStop(.34,'#00bdff');g.addColorStop(1,'#067bff00')
+ a.shadowColor='#00dfff';a.shadowBlur=18;poly([[19,13],[30,L+15],[41,13]],g);disk(a,30,13,10,'#57efff');disk(a,30,13,6,'white');a.restore()}
+ poly([[-13,-15],[-8,-32],[8,-32],[13,-15],[0,-10]],'#103451');poly([[-9,-22],[-6,-30],[7,-30],[10,-22]],'#5fffee');a.restore()
+}
+function terrain(){
+ let horizon=H*.31,back=F*.11+16,cam=y+.365*H*back/F
+ function project(q,h,d){return [W/2+(q-x)*F/d,horizon+(cam-h)*F/d]}
+ let prev
+ for(let row=64;row>=0;row--){
+ let d=6+row*3+row*row*.105,s=z+d-back,line=[],step=8
+ let count=Math.ceil((W*.53/F*640)/step)+1
+ for(let j=-count;j<=count;j++){
+ if(Math.abs(j)>d*W*.55/F/step+4){line.push(null);continue}let q=Math.floor(x/step)*step+j*step,h=ground(q,s),p=project(q,h,d)
+ if(prev&&line.at(-1)&&prev[line.length]&&prev[line.length-1]&&j>-count&&p[0]>-step*F/d&&p[0]<W+step*F/d){
+ let n=line.length,shade=clamp(77+(h-prev[n].h)*1.7+(h-line[n-1].h)*.7+4*sin(q*.07+s*.08),37,96)
+ let color=h+line[n-1].h<2?'hsl(194 89% '+(33+4*sin(s*.23+q*.02))+'%)':'hsl(203 35% '+Math.round(shade)+'%)'
+ a.strokeStyle=color;a.lineWidth=1;poly([line[n-1].p,p,prev[n].p,prev[n-1].p],color);a.stroke()}
+ line.push({p,h})}prev=line}
+ for(let g=gate+240;g>=gate;g-=240){
+ let [q,h]=goal(g),d=g-z+back,[px,py]=project(q,h,d),r=15*F/d
+ a.save();a.shadowColor='#ff9423';a.shadowBlur=12;a.lineWidth=Math.max(2,r*.08);a.strokeStyle='#ffd967';a.beginPath();a.arc(px,py,r,0,7);a.stroke();a.strokeStyle='white';a.lineWidth=2;a.stroke();a.restore()}
+}
+function frame(t){
+ let dt=Math.min(.08,(t-last)/1000);last=t
+ while(dt>0&&mode==='fly'){step(Math.min(dt,.016));dt-=.016}
+ a.drawImage(sky,0,0,W,H)
+ let flying=mode==='fly',e=flying?entry:0,S=Math.min(W,H),cx=flying?W*.5:W*.74
+ if(e<1){let r=S*(flying?.19:.32)/(1-e*.96)
+ a.save();a.shadowColor='#42d9ff';a.shadowBlur=30;a.drawImage(planet,cx-r,H*.42-r,r*2,r*2);a.restore()}
+ if(e>.78){a.save();a.globalAlpha=Math.min(1,(e-.78)/.22);a.drawImage(sky,0,0,W,H);terrain();a.restore()}
+ if(flying){
+ let [q,h]=goal(gate)
+ $('#hud').innerText=e<1?'AURORA IX  /  '+Math.round((1-e)*8200)+' KM':'SCAN '+hits+'/7  ·  '+Math.ceil(time)+'s  ·  '+Math.round(y)+' m ALT'
+ $('#tip').innerText=e<1?'AUTO ENTRY  •  HOLD BOOST':until>0&&time>until?notice:(q>x?'→ ':'← ')+Math.round(Math.abs(q-x))+' m   '+(h>y?'↑ ':'↓ ')+Math.round(Math.abs(h-y))+' m   /   '+Math.ceil(gate-z)+' m ahead'
+ }
+ ship(cx,flying?H*(.61+.065*e):H*.69+sin(t*.002)*6,S*(flying?.00105:.0014),t)
+ requestAnimationFrame(frame)
+}
+requestAnimationFrame(frame)
+</script>
+<script>
+// Enable only on approved hosting after updating disclosure and configuring consent.
+const ads={enabled:false,client:'',slot:''}
+if(ads.enabled&&/^ca-pub-[0-9]{16}$/.test(ads.client)&&/^[0-9]+$/.test(ads.slot)){
+const guideButton=document.querySelector('#guide')
+guideButton.addEventListener('click',()=>{
+if(innerWidth<370)return
+const ad=document.querySelector('ins'),script=document.createElement('script')
+ad.parentElement.hidden=false;ad.dataset.adClient=ads.client;ad.dataset.adSlot=ads.slot
+script.async=true;script.crossOrigin='anonymous';script.src='https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client='+ads.client
+document.head.append(script);(window.adsbygoogle=window.adsbygoogle||[]).push({})
+},{once:true})
+}
+</script></html>
+
